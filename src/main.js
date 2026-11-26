@@ -1,4 +1,5 @@
 import "./style.css";
+import { openConsolidatedReport } from "./consolidated-view.js";
 import { homeMarkup } from "./home.js";
 import { createLocalTranslator, translateDiscussion, translationTargets, mayApplyTranslation, discussionHash, translationBadge } from "./translation.js";
 import { backupArchive, restoreArchive, MAX_ARCHIVE } from "./archive.js";
@@ -28,7 +29,7 @@ import {
   meetingNumber,
   bytes,
 } from "./model.js";
-import { readDocx, readPptx, exportDocx } from "./office.js";
+import { readDocx, readPptx, exportDocx, exportConsolidatedDocx } from "./office.js";
 const $ = (s) => document.querySelector(s),
   esc = (s) =>
     String(s ?? "").replace(
@@ -318,6 +319,14 @@ function bind() {
     $("#home-first")?.addEventListener('click', () => { homeView = false; render(); $("#edit-meeting").click(); });
     $("#home-history").onclick = () => $("#add-history").click();
     $("#home-upload").onclick = () => $("#import-history").click();
+    $("#home-consolidated")?.addEventListener("click", () => openConsolidatedReport({
+      meetings: state.meetings, dialog: $("#dialog"), modal, esc,
+      exportReport: draft => download(
+        exportConsolidatedDocx(draft),
+        "多週會議紀錄彙整.docx",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      ),
+    }));
     $("#home-privacy").onclick = () => $("#privacy").click();
     $("#home-demo")?.addEventListener('click', () => $("#load-demo")?.click());
     $("#home-search").oninput = ev => {

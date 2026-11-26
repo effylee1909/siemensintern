@@ -1,3 +1,4 @@
+import { reportHeadings, statusLabels } from "./consolidated.js";
 import { splitLanguages } from "./agenda.js";
 import { unzipSync, zipSync, strToU8, strFromU8 } from "fflate";
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
@@ -269,7 +270,20 @@ function readBilingualCells(topic, description, note, owner) {
         : "";
   return result;
 }
+export function exportConsolidatedDocx(draft) {
+  return meetingDocx({
+    title: "多週會議紀錄彙整",
+    titleEn: "Consolidated Weekly Meeting Minutes",
+    date: draft.date,
+    number: draft.number,
+  }, draft.issues);
+}
+
 export function exportDocx(meeting) {
+  return meetingDocx(meeting);
+}
+
+function meetingDocx(meeting, issues) {
   // Recreate the template layout; never bundle private templates or meeting data.
   const widths = [750, 2850, 7150, 1825, 1825];
   const paragraph = (text, { bold = false, size = 21, color = "000000", center = false, keep = false } = {}) =>
@@ -279,13 +293,24 @@ export function exportDocx(meeting) {
     return paragraph(label,{bold:true,size:18,color:"555555",keep:true}) +
       paragraph(entry[key] || "") + (entry[key+"En"] ? paragraph(entry[key+"En"]) : "");
   };
-  const row = (cells, header = false) => `<w:tr>${header ? '<w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>' : ''}${cells.map((cell,i)=>`<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/><w:vAlign w:val="top"/>${header ? '<w:shd w:fill="E7E6E6"/>' : ''}</w:tcPr>${cell || paragraph("")}</w:tc>`).join("")}</w:tr>`;
-  const statuses = {open:"進行中 / Open",blocked:"待協調 / Pending coordination",closed:"已關閉 / Closed"};
-  const table = `<w:tbl><w:tblPr><w:tblW w:w="14400" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="000000"/>`).join("")}</w:tblBorders><w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${row(["Item\n項次","議題 / Topic","內容 / Description","備註 / Note","負責人 / Owner"].map(v=>paragraph(v,{bold:true,center:true})),true)}${meeting.entries.map((e,i)=>row([
+  const row = (cells, { header = false, merge = "", week = false } = {}) => `<w:tr>${header || week ? `<w:trPr>${header ? "<w:tblHeader/>" : ""}<w:cantSplit/></w:trPr>` : ""}${cells.map((cell,i)=>`<w:tc><w:tcPr><w:tcW w:w="${widths[i]}" w:type="dxa"/>${merge && i < 2 ? `<w:vMerge w:val="${merge}"/>` : ""}${header ? '<w:shd w:fill="E7E6E6"/>' : ''}<w:vAlign w:val="top"/></w:tcPr>${cell || paragraph("")}</w:tc>`).join("")}</w:tr>`;
+  const section = (label, text) => text
+    ? paragraph(label, { bold: true, size: 18, color: "555555", keep: true }) + paragraph(text)
+    : "";
+  const consolidatedRows = () => issues.map((issue, index) => issue.weeks.map((week, offset) => row([
+    offset ? "" : paragraph(index + 1, { center: true }),
+    offset ? "" : paragraph(issue.topic),
+    paragraph(week.label, { bold: true, keep: true }) +
+      (section("簡報重點 / Slide key points", week.slides) || paragraph("原始紀錄未列簡報重點", { size: 18, color: "555555" })) +
+      section("會議討論 / Discussion", week.discussion),
+    section(markers.status, week.status) + section("備註 / Note", week.note),
+    paragraph(week.owner),
+  ], { merge: offset ? "continue" : "restart", week: true })).join("")).join("");
+  const table = `<w:tbl><w:tblPr><w:tblW w:w="14400" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="000000"/>`).join("")}</w:tblBorders><w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${row(reportHeadings.map(v=>paragraph(v,{bold:true,center:true})), { header: true })}${issues ? consolidatedRows() : meeting.entries.map((e,i)=>row([
     paragraph(i+1,{center:true}),
     paragraph(e.topic || "") + (e.topicEn ? paragraph(e.topicEn) : ""),
     bilingual(e,"summary","簡報重點 / Slide key points")+bilingual(e,"description","會議討論 / Discussion",true),
-    (e.status ? paragraph(markers.status,{bold:true,size:18,keep:true})+paragraph((statuses[e.status]||"").replace(" / ","\n")) : "")+bilingual(e,"note","備註 / Note"),
+    (e.status ? paragraph(markers.status,{bold:true,size:18,keep:true})+paragraph((statusLabels[e.status]||"").replace(" / ","\n")) : "")+bilingual(e,"note","備註 / Note"),
     paragraph(e.owner || "")+(e.ownerEn ? paragraph(e.ownerEn) : ""),
   ])).join("")}</w:tbl>`;
   const body = paragraph("會議紀錄 / Minute of Meeting",{bold:true,size:32,center:true,keep:true}) +
