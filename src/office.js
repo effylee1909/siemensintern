@@ -46,26 +46,31 @@ export async function readDocx(file) {
     tableNo++;
     const rows = [...table.getElementsByTagNameNS(W, "tr")];
     if (!rows.length) continue;
-    const cells = (r) =>
-      [...r.children]
-        .filter((c) => c.localName === "tc")
-        .map((c) =>
-          [...c.getElementsByTagNameNS(W, "p")]
-            .map((p) => texts(p, W, "t"))
-            .join("\n")
-            .trim(),
-        );
+    const rowCells = (row) => [...row.children].filter((c) => c.localName === "tc");
+    const cells = (row) => rowCells(row).map((cell) =>
+      [...cell.getElementsByTagNameNS(W, "p")].map((p) => texts(p, W, "t")).join("\n").trim(),
+    );
     const header = cells(rows[0]).map((s) => s.trim().toLowerCase());
     const ti = header.findIndex((x) => /topic|議題/.test(x));
     const di = header.findIndex((x) => /description|討論紀錄/.test(x));
     if (ti < 0 || di < 0) continue;
+    const plainDiscussion = table.getElementsByTagNameNS(W, "tblCaption")[0]?.getAttributeNS(W, "val") === "Weekly meeting discussion";
     const ni = header.findIndex((x) => /note|備註/.test(x)),
       pi = header.findIndex((x) => /\bpic\b|負責人/.test(x));
     for (const row of rows.slice(1)) {
       const c = cells(row);
       if (!c[ti] && !c[di]) continue;
       const note = c[ni] || "";
-      const bi = readBilingualCells(c[ti], c[di], note, c[pi]);
+      const bi = readBilingualCells(c[ti], plainDiscussion ? "會議討論 / Discussion" : c[di], note, c[pi]);
+      if (plainDiscussion) {
+        const paragraphs = [...(rowCells(row)[di]?.getElementsByTagNameNS(W, "p") || [])];
+        const discussion = paragraphs.map(p => ({
+          english: p.getElementsByTagNameNS(W, "lang")[0]?.getAttributeNS(W, "val") === "en-US",
+          text: texts(p, W, "t"),
+        }));
+        bi.description = discussion.filter(p => !p.english).map(p => p.text).join("\n");
+        bi.descriptionEn = discussion.filter(p => p.english).map(p => p.text).join("\n");
+      }
       entries.push(
         bi || {
           topic: c[ti] || "",
@@ -286,10 +291,10 @@ export function exportDocx(meeting) {
 function meetingDocx(meeting, issues) {
   // Recreate the template layout; never bundle private templates or meeting data.
   const widths = [750, 2850, 7150, 1825, 1825];
-  const paragraph = (text, { bold = false, size = 21, color = "000000", center = false, keep = false } = {}) =>
-    String(text ?? "").split("\n").map(line => `<w:p><w:pPr><w:spacing w:before="0" w:after="70" w:line="276" w:lineRule="auto"/>${center ? '<w:jc w:val="center"/>' : ''}${keep ? '<w:keepNext/>' : ''}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="KaiTi"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/></w:rPr><w:t xml:space="preserve">${esc(line)}</w:t></w:r></w:p>`).join("");
-  const bilingual = (entry, key, label, required=false) => {
-    if (!required && !entry[key] && !entry[key+"En"]) return "";
+  const paragraph = (text, { bold = false, size = 21, color = "000000", center = false, keep = false, language = "" } = {}) =>
+    String(text ?? "").split("\n").map(line => `<w:p><w:pPr><w:spacing w:before="0" w:after="70" w:line="276" w:lineRule="auto"/>${center ? '<w:jc w:val="center"/>' : ''}${keep ? '<w:keepNext/>' : ''}</w:pPr><w:r><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:eastAsia="KaiTi"/>${bold ? '<w:b/>' : ''}<w:color w:val="${color}"/><w:sz w:val="${size}"/><w:szCs w:val="${size}"/>${language ? `<w:lang w:val="${language}"/>` : ""}</w:rPr><w:t xml:space="preserve">${esc(line)}</w:t></w:r></w:p>`).join("");
+  const bilingual = (entry, key, label) => {
+    if (!entry[key] && !entry[key+"En"]) return "";
     return paragraph(label,{bold:true,size:18,color:"555555",keep:true}) +
       paragraph(entry[key] || "") + (entry[key+"En"] ? paragraph(entry[key+"En"]) : "");
   };
@@ -300,16 +305,15 @@ function meetingDocx(meeting, issues) {
   const consolidatedRows = () => issues.map((issue, index) => issue.weeks.map((week, offset) => row([
     offset ? "" : paragraph(index + 1, { center: true }),
     offset ? "" : paragraph(issue.topic),
-    paragraph(week.label, { bold: true, keep: true }) +
-      (section("簡報重點 / Slide key points", week.slides) || paragraph("原始紀錄未列簡報重點", { size: 18, color: "555555" })) +
-      section("會議討論 / Discussion", week.discussion),
+    paragraph(week.label, { bold: true, keep: true }) + paragraph(week.discussion),
     section(markers.status, week.status) + section("備註 / Note", week.note),
     paragraph(week.owner),
   ], { merge: offset ? "continue" : "restart", week: true })).join("")).join("");
-  const table = `<w:tbl><w:tblPr><w:tblW w:w="14400" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="000000"/>`).join("")}</w:tblBorders><w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${row(reportHeadings.map(v=>paragraph(v,{bold:true,center:true})), { header: true })}${issues ? consolidatedRows() : meeting.entries.map((e,i)=>row([
+  const table = `<w:tbl><w:tblPr><w:tblW w:w="14400" w:type="dxa"/><w:jc w:val="center"/><w:tblLayout w:type="fixed"/><w:tblBorders>${["top","left","bottom","right","insideH","insideV"].map(k=>`<w:${k} w:val="single" w:sz="4" w:color="000000"/>`).join("")}</w:tblBorders><w:tblCellMar><w:top w:w="100" w:type="dxa"/><w:left w:w="110" w:type="dxa"/><w:bottom w:w="100" w:type="dxa"/><w:right w:w="110" w:type="dxa"/></w:tblCellMar>${issues ? "" : '<w:tblCaption w:val="Weekly meeting discussion"/>'}</w:tblPr><w:tblGrid>${widths.map(w=>`<w:gridCol w:w="${w}"/>`).join("")}</w:tblGrid>${row(reportHeadings.map(v=>paragraph(v,{bold:true,center:true})), { header: true })}${issues ? consolidatedRows() : meeting.entries.map((e,i)=>row([
     paragraph(i+1,{center:true}),
     paragraph(e.topic || "") + (e.topicEn ? paragraph(e.topicEn) : ""),
-    bilingual(e,"summary","簡報重點 / Slide key points")+bilingual(e,"description","會議討論 / Discussion",true),
+    (e.description ? paragraph(e.description, { language: "zh-TW" }) : "") +
+      (e.descriptionEn ? paragraph(e.descriptionEn, { language: "en-US" }) : ""),
     (e.status ? paragraph(markers.status,{bold:true,size:18,keep:true})+paragraph((statusLabels[e.status]||"").replace(" / ","\n")) : "")+bilingual(e,"note","備註 / Note"),
     paragraph(e.owner || "")+(e.ownerEn ? paragraph(e.ownerEn) : ""),
   ])).join("")}</w:tbl>`;

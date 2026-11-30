@@ -588,7 +588,7 @@ function bind() {
   $("#export").onclick = () =>
     modal(
       "匯出 Word 紀錄",
-      `<p>匯出包含本次所有議題，使用中英文 Item / Topic / Description / Note / PiC 表格；簡報重點與會議討論分開呈現。<br>Export bilingual key points, discussion, notes and owners.</p><p class="warning">英文未填寫的欄位會保持空白，不會自動翻譯。<br>Word 檔案未加密。請存放於公司核准的資料夾，並遵守分享權限。</p>${error}<button type="submit" class="primary">下載 Word</button>`,
+      `<p>匯出包含本次所有議題，使用中英文 Item / Topic / Description / Note / Owner 表格，內容欄呈現會議討論。<br>Export bilingual discussion, notes and owners.</p><p class="warning">英文未填寫的欄位會保持空白，不會自動翻譯。<br>Word 檔案未加密。請存放於公司核准的資料夾，並遵守分享權限。</p>${error}<button type="submit" class="primary">下載 Word</button>`,
       () => {
         download(
           exportDocx(current()),

@@ -44,7 +44,6 @@ export function openConsolidatedReport({ meetings, dialog, modal, esc, exportRep
               <div class="report-move"><button type="button" data-move="${index}" data-offset="-1" aria-label="上移議題 ${index + 1}" ${index ? "" : "disabled"}>↑</button>
               <button type="button" data-move="${index}" data-offset="1" aria-label="下移議題 ${index + 1}" ${index + 1 < draft.issues.length ? "" : "disabled"}>↓</button></div></td>`}
             <td><strong class="report-week">${esc(week.label)}</strong>
-              ${area("簡報重點", week.slides, index, "slides", weekIndex)}
               ${area("會議討論", week.discussion, index, "discussion", weekIndex)}</td>
             <td>${area("狀態", week.status, index, "status", weekIndex)}
               ${area("備註", week.note, index, "note", weekIndex)}</td>

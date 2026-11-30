@@ -16,10 +16,10 @@ const technicalReferences = line => new Set(
     .map(reference => reference.replace(/[.-]+$/, "")),
 );
 
-function bilingualLines(zh, en, discussion) {
+function discussionLines(zh, en) {
   const chinese = lines(zh), english = lines(en);
   if (!chinese.length || !english.length) return [...chinese, ...english].join("\n");
-  if (discussion && chinese.length === 1 && english.length === 1)
+  if (chinese.length === 1 && english.length === 1)
     return [chinese[0], english[0]].join("\n");
 
   const references = english.map(technicalReferences);
@@ -53,8 +53,7 @@ export function consolidatedDraft(meetings, selectedIds) {
       if (topic) issue.topic = topic;
       issue.weeks.push({
         label: [meetingNumber(meeting) ? `第 ${meetingNumber(meeting)} 次` : meeting.title, meeting.date].filter(Boolean).join(" · "),
-        slides: bilingualLines(entry.summary, entry.summaryEn, false),
-        discussion: bilingualLines(entry.description, entry.descriptionEn, true),
+        discussion: discussionLines(entry.description, entry.descriptionEn),
         note: bilingualField(entry.note, entry.noteEn),
         status: statusLabels[entry.status] || "",
         owner: bilingualField(entry.owner, entry.ownerEn),

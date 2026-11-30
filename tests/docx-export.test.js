@@ -13,6 +13,7 @@ test('template-style Word export fits landscape page, repeats table header, and 
  assert.doesNotMatch(xml,/議題 \/ Topic \(ZH\)|議題 \/ Topic \(EN\)/);
  assert.match(xml,/議題 \/ Topic/);
  assert.doesNotMatch(xml,/\(ZH\)|\(EN\)/);
+ assert.doesNotMatch(xml,/簡報內容|Slide content|Slide key points/);
  assert.match(xml,/負責人 \/ Owner/);
  assert.deepEqual(meeting,before);
 });

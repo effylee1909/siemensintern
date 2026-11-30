@@ -29,8 +29,7 @@ test("nonconsecutive meetings group by issue ID, preserve bilingual text and exp
   assert.deepEqual(draft.issues[0].weeks.map(week => week.label), [
     "第 219 次 · 2026-09-09", "第 223 次 · 2026-11-04",
   ]);
-  assert.equal(draft.issues[0].weeks[0].slides,
-    "• 提送 DOC-12\nSubmitted DOC-12\n• 確認安全條件\nPending site access");
+  assert.equal("slides" in draft.issues[0].weeks[0], false);
   assert.equal(draft.issues[0].weeks[0].discussion, "確認時段\nConfirm the time");
   draft.issues[0].topic = "本次改名 <草稿>";
   const xml = strFromU8(unzipSync(exportConsolidatedDocx(draft))["word/document.xml"]);
@@ -38,7 +37,7 @@ test("nonconsecutive meetings group by issue ID, preserve bilingual text and exp
   assert.equal([...xml.matchAll(/<w:tr>/g)].length, 4);
   assert.equal([...xml.matchAll(/w:vMerge w:val="continue"/g)].length, 2);
   assert.equal([...xml.matchAll(/本次改名 &lt;草稿&gt;/g)].length, 1);
-  assert.match(xml, /原始紀錄未列簡報重點/);
+  assert.doesNotMatch(xml, /簡報重點|Slide key points|DOC-12|Pending site access/);
   assert.match(xml, /獨立議題/);
   assert.doesNotMatch(xml, /未選週次/);
   assert.deepEqual(meetings, before);

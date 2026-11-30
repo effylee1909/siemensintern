@@ -118,8 +118,8 @@ try {
           topicEn: "Testing",
           summary: "4 項測試",
           summaryEn: "4 tests",
-          description: "已确认",
-          descriptionEn: "Confirmed",
+          description: "已确认\nDOC-219",
+          descriptionEn: "Confirmed\nDOC-220",
           note: "請追蹤",
           noteEn: "Follow up",
           owner: "團隊",
@@ -135,8 +135,9 @@ try {
     return readDocx(new File([exportDocx(m)], "test.docx"));
   });
   assert.equal(result[0].topicEn, "Testing");
-  assert.equal(result[0].summaryEn, "4 tests");
-  assert.equal(result[0].descriptionEn, "Confirmed");
+  assert.equal(result[0].summaryEn, "");
+  assert.equal(result[0].description, "已确认\nDOC-219");
+  assert.equal(result[0].descriptionEn, "Confirmed\nDOC-220");
   assert.equal(result[0].noteEn, "Follow up");
   assert.equal(result[0].ownerEn, "Team");
   const event = page.waitForEvent("download");
